@@ -230,3 +230,6 @@ camerax_provider/
 
 # Buildozer spec is hand-written source, not a generated .spec file
 !buildozer.spec
+
+# SmartIDE
+.si.json

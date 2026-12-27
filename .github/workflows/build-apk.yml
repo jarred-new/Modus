@@ -1,0 +1,100 @@
+# Builds a debug APK with Buildozer on every push to main, on pull requests,
+# and on demand from the Actions tab.
+#
+# Expect the first run to take roughly 40-60 minutes: the Android SDK, NDK and
+# python-for-android are downloaded from scratch. Later runs reuse the cached
+# ~/.buildozer directory and are much quicker.
+#
+# If a build fails, download the `build-logs` artifact from the run summary.
+# Common first-run issues and where to look:
+#   - Cython/kivy compile error  -> pin Cython (see the install step comment)
+#   - "SDK licence not accepted" -> android.accept_sdk_license in buildozer.spec
+#   - Missing hook / gradle fail -> camerax_provider clone step below
+
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "main.py"
+      - "main.kv"
+      - "buildozer.spec"
+      - ".github/workflows/build-apk.yml"
+  pull_request:
+    paths:
+      - "main.py"
+      - "main.kv"
+      - "buildozer.spec"
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    name: Buildozer android debug
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install system packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            git zip unzip autoconf automake libtool pkg-config \
+            zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo6 \
+            cmake libffi-dev libssl-dev
+
+      - name: Install Buildozer
+        # If the kivy recipe fails while compiling Cython output, pin the
+        # version with: python3 -m pip install "cython<3"
+        run: |
+          python3 -m pip install --upgrade pip
+          python3 -m pip install --upgrade buildozer cython
+
+      - name: Cache the Buildozer global directory
+        # Holds the downloaded SDK, NDK and python-for-android. Restoring this
+        # is what turns a 50 minute build into a short one.
+        uses: actions/cache@v4
+        with:
+          path: ~/.buildozer
+          key: buildozer-${{ runner.os }}-${{ hashFiles('buildozer.spec') }}
+          restore-keys: |
+            buildozer-${{ runner.os }}-
+
+      - name: Clone the CameraX provider
+        # buildozer.spec references camerax_provider/gradle_options.py through
+        # p4a.hook, so it has to sit next to the spec at build time.
+        run: |
+          git clone --depth 1 https://github.com/Android-for-Python/camerax_provider.git
+          rm -rf camerax_provider/.git
+
+      - name: Build the APK
+        run: buildozer -v android debug
+
+      - name: Upload the APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: modus-debug-apk
+          path: bin/*.apk
+          if-no-files-found: error
+
+      - name: Upload build logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs
+          path: |
+            .buildozer/android/platform/build-*/build/outputs/logs/
+          if-no-files-found: ignore

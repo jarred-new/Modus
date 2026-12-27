@@ -221,3 +221,12 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Buildozer / Android build output
+.buildozer/
+bin/
+# Cloned at build time by CI and locally
+camerax_provider/
+
+# Buildozer spec is hand-written source, not a generated .spec file
+!buildozer.spec

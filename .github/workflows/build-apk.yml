@@ -49,10 +49,14 @@ jobs:
           java-version: "17"
 
       - name: Install system packages
+        # libltdl-dev supplies the m4/ltdl.m4 definitions (LT_SYS_SYMBOL_USCORE)
+        # that python-for-android's libffi recipe needs at autoreconf time.
+        # Without it the build stops with "possibly undefined macro:
+        # LT_SYS_SYMBOL_USCORE". See kivy/buildozer#1960.
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            git zip unzip autoconf automake libtool pkg-config \
+            git zip unzip autoconf automake libtool libltdl-dev pkg-config \
             zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo6 \
             cmake libffi-dev libssl-dev
 

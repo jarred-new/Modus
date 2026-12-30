@@ -303,41 +303,18 @@ class LandscapeScreen(CameraScreen):
 
 
 class RootLayout(FloatLayout):
-    """Shows the portrait or landscape screen that matches the window shape.
+    """Hosts the landscape screen.
 
-    Rotating the phone resizes the window, which fires on_size here. Crossing
-    between tall and wide swaps the screen for the other layout. The selected
-    lens and the shot count carry across the swap; the camera itself is
-    reconnected because each screen builds its own preview.
+    The app is locked to landscape in buildozer.spec, so there is no rotation
+    to react to and this always mounts LandscapeScreen. PortraitScreen and
+    portrait.kv are kept in the tree so switching back is a one line change.
     """
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
-        self.screen = None
         self._camera_started = False
-        self.bind(size=self._sync_layout)
-        # Defer the first build until the window has a real size.
-        Clock.schedule_once(self._sync_layout, 0)
-
-    def _sync_layout(self, *_args):
-        wanted = PortraitScreen if self.height >= self.width else LandscapeScreen
-        if isinstance(self.screen, wanted):
-            return
-        self._show(wanted)
-
-    def _show(self, screen_cls):
-        active_lens, shots = "35mm", 0
-        if self.screen is not None:
-            active_lens, shots = self.screen.active_lens, self.screen.shots
-            if self._camera_started:
-                self.screen.stop_camera()
-            self.remove_widget(self.screen)
-
-        self.screen = screen_cls(active_lens=active_lens, shots=shots)
+        self.screen = LandscapeScreen()
         self.add_widget(self.screen)
-
-        if self._camera_started:
-            self.screen.start_camera()
 
     # The app talks to the root, and the root forwards to whichever screen
     # happens to be mounted right now.

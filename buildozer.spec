@@ -29,7 +29,7 @@ requirements = python3,kivy,camera4kivy
 # ---------------------------------------------------------------------------
 # Orientation / window
 # ---------------------------------------------------------------------------
-orientation = all
+orientation = landscape
 fullscreen = 1
 android.hide_status_bar = True
 

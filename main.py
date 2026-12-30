@@ -26,6 +26,7 @@ import os
 
 from kivy.app import App
 from kivy.clock import Clock
+from kivy.graphics import Color, Rectangle
 from kivy.lang import Builder
 from kivy.properties import BooleanProperty, NumericProperty, StringProperty
 from kivy.uix.floatlayout import FloatLayout
@@ -39,10 +40,84 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # Order matters: the layout files use the classes defined in main.kv.
 KV_FILES = ("main.kv", "portrait.kv", "landscape.kv")
 
+# Matches the background colour in main.kv, so any leftover letterbox padding
+# blends in rather than showing up as a black slab.
+BACKGROUND = (0.06, 0.06, 0.07, 1)
+
 try:
     from camera4kivy import Preview
 except Exception:
     Preview = None
+
+
+if Preview is not None:
+
+    class FillPreview(Preview):
+        """Preview that covers its box instead of letterboxing inside it.
+
+        Camera4Kivy always fits the whole frame into the widget and pads the
+        remainder with `letterbox_color`, which is the behaviour a camera app
+        does not want - the frame should reach the edges of the viewfinder.
+
+        The library calls `canvas_instructions_callback` once per frame with
+        the live texture and the box it was fitted into. Drawing that texture
+        again, centre cropped to the widget, covers the padding. Cropping is
+        what a phone camera does: the preview fills the screen and the edges
+        beyond it are simply out of frame. Captures are unaffected - they come
+        straight from the sensor at full frame.
+        """
+
+        def __init__(self, **kwargs):
+            kwargs.setdefault("letterbox_color", BACKGROUND)
+            super().__init__(**kwargs)
+            self._fill = None
+
+        def canvas_instructions_callback(self, texture, tex_size, tex_pos):
+            if texture is None:
+                return
+            box_w, box_h = self.size
+            # tex_size is the fitted frame, so its shape is the frame's shape,
+            # already accounting for sensor rotation. A negative width means
+            # the library mirrored the frame for a front facing camera.
+            frame_w, frame_h = abs(tex_size[0]), tex_size[1]
+            if min(box_w, box_h, frame_w, frame_h) <= 0:
+                return
+
+            # Largest centred slice of the frame with the box's shape.
+            scale = max(box_w / frame_w, box_h / frame_h)
+            u = (box_w / scale) / frame_w
+            v = (box_h / scale) / frame_h
+            u0, v0 = (1 - u) / 2, (1 - v) / 2
+            u1, v1 = u0 + u, v0 + v
+            if tex_size[0] < 0:
+                u0, u1 = 1 - u0, 1 - u1
+
+            if self._fill is None:
+                with self.canvas.after:
+                    Color(1, 1, 1, 1)
+                    self._fill = Rectangle()
+
+            # The library hands over a region of its frame buffer, so map the
+            # crop through that region's uv window rather than assuming the
+            # whole texture.
+            ux, uy = texture.uvpos
+            uw, uh = texture.uvsize
+
+            def u_map(t):
+                return ux + t * uw
+
+            def v_map(t):
+                return uy + t * uh
+
+            self._fill.texture = texture
+            self._fill.pos = self.pos
+            self._fill.size = self.size
+            self._fill.tex_coords = (
+                u_map(u0), v_map(v0),
+                u_map(u1), v_map(v0),
+                u_map(u1), v_map(v1),
+                u_map(u0), v_map(v1),
+            )
 
 # Shown in the lens strip. Add or remove entries and update main.kv to match.
 LENSES = ["24mm", "35mm", "50mm", "85mm"]
@@ -96,7 +171,7 @@ class CameraView(FloatLayout):
         self.preview = None
         if Preview is not None and IS_ANDROID:
             try:
-                self.preview = Preview(filepath_callback=self._file_ready)
+                self.preview = FillPreview(filepath_callback=self._file_ready)
             except Exception:
                 self.preview = None
         if self.preview is None:

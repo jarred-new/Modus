@@ -120,7 +120,34 @@ if Preview is not None:
             )
 
 # Shown in the lens strip. Add or remove entries and update main.kv to match.
-LENSES = ["24mm", "35mm", "50mm", "85mm"]
+LENSES = None
+if IS_ANDROID:
+    from jnius import autoclass
+
+    PythonActivity = autoclass('org.kivy.android.PythonActivity')
+    Context = autoclass('android.content.Context')
+    CameraCharacteristics = autoclass('android.hardware.camera2.CameraCharacteristics')
+    
+    def get_android_lenses():
+        activity = PythonActivity.mActivity
+        camera_manager = activity.getSystemService(Context.CAMERA_SERVICE)
+        lenses = {}
+    
+        for cam_id in camera_manager.getCameraIdList():
+            chars = camera_manager.getCameraCharacteristics(cam_id)
+            facing = chars.get(CameraCharacteristics.LENS_FACING)
+            focal_lengths = chars.get(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS)
+            
+            # facing: 0 = FRONT, 1 = BACK, 2 = EXTERNAL
+            lenses[cam_id] = {
+                'facing': facing,
+                'focal_lengths': list(focal_lengths) if focal_lengths else []
+            }
+            return lenses
+    
+    LENSES = get_android_lenses()
+else:
+    LENSES = ["24mm", "35mm", "50mm", "85mm"] # Dummy when runned from Desktop
 
 
 # ---------------------------------------------------------------------------

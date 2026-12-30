@@ -1,0 +1,103 @@
+#:kivy 2.1.0
+#:import dp kivy.metrics.dp
+
+# ---------------------------------------------------------------------------
+# Horizontal layout - phone held sideways.
+#
+# The camera feed keeps the full height and most of the width, and the controls
+# move into a column on the right. Everything in that column has a fixed height
+# that fits the shortest landscape phone, so nothing is clipped when the
+# navigation bar or a cutout eats into the screen.
+# ---------------------------------------------------------------------------
+
+<LandscapeScreen>:
+    canvas.before:
+        Color:
+            rgba: 0.06, 0.06, 0.07, 1
+        Rectangle:
+            pos: self.pos
+            size: self.size
+
+    BoxLayout:
+        orientation: 'horizontal'
+
+        # -- 1. Camera feed ------------------------------------------------
+        CameraView:
+            id: camera
+            size_hint_x: 0.66
+            on_saved: root.photo_saved(args[1])
+
+        # -- 2. Control column ---------------------------------------------
+        FloatLayout:
+            size_hint_x: 0.34
+            canvas.before:
+                Color:
+                    rgba: 0.12, 0.12, 0.14, 1
+                Rectangle:
+                    pos: self.pos
+                    size: self.size
+
+            # Status line
+            Label:
+                text: root.status
+                font_size: '12sp'
+                color: 0.6, 0.6, 0.65, 1
+                size_hint: 1, None
+                height: dp(24)
+                pos_hint: {"x": 0, "top": 0.96}
+                padding_x: dp(44)
+                text_size: self.size
+                halign: "center"
+                valign: "middle"
+
+            # Shot counter
+            Label:
+                text: str(root.shots)
+                font_size: '12sp'
+                color: 1, 1, 1, 1
+                size_hint: None, None
+                size: dp(40), dp(24)
+                pos_hint: {"right": 0.96, "top": 1}
+
+            # Lens selection, two rows of two so the chips stay wide enough
+            # to read in a narrow column.
+            GridLayout:
+                cols: 2
+                size_hint: None, None
+                size: self.parent.width - dp(20), dp(100)
+                pos_hint: {"center_x": 0.5, "top": 0.82}
+                spacing: dp(8)
+
+                LensButton:
+                    text: "24mm"
+                    state: 'down' if root.active_lens == '24mm' else 'normal'
+                    on_release: root.select_lens("24mm")
+
+                LensButton:
+                    text: "35mm"
+                    state: 'down' if root.active_lens == '35mm' else 'normal'
+                    on_release: root.select_lens("35mm")
+
+                LensButton:
+                    text: "50mm"
+                    state: 'down' if root.active_lens == '50mm' else 'normal'
+                    on_release: root.select_lens("50mm")
+
+                LensButton:
+                    text: "85mm"
+                    state: 'down' if root.active_lens == '85mm' else 'normal'
+                    on_release: root.select_lens("85mm")
+
+            # Shutter release
+            ShutterButton:
+                pos_hint: {"center_x": 0.5, "center_y": 0.42}
+                on_release: root.take_photo()
+
+            # Caption under the shutter
+            Label:
+                text: "SHUTTER"
+                font_size: '10sp'
+                color: 0.5, 0.5, 0.55, 1
+                size_hint: None, None
+                size: dp(120), dp(16)
+                pos_hint: {"center_x": 0.5, "y": 0.06}

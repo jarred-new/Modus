@@ -1,9 +1,16 @@
 #:kivy 2.1.0
+#:import dp kivy.metrics.dp
 
 # ---------------------------------------------------------------------------
-# Reusable lens chip: a toggle button that highlights when selected.
+# Shared look for both orientations.
+#
+# Only the appearance of widgets lives here. Geometry lives in portrait.kv and
+# landscape.kv, so each orientation can be tuned without touching the other.
+# main.kv must be loaded first - the two layout files use these classes.
 # ---------------------------------------------------------------------------
 
+
+# Lens chip: a toggle button that highlights when selected.
 <LensButton@ToggleButton>:
     group: 'lens'
     background_normal: ''
@@ -20,110 +27,23 @@
             radius: [dp(8)]
 
 
-# ---------------------------------------------------------------------------
-# Main screen
-# ---------------------------------------------------------------------------
-
-<CameraScreen>:
+# Shutter release: light disc with an orange centre dot.
+# The press handler is bound in each layout file, where `root` is the screen.
+<ShutterButton@Button>:
+    size_hint: None, None
+    size: dp(84), dp(84)
+    background_normal: ''
+    background_down: ''
+    background_color: 0, 0, 0, 0
     canvas.before:
         Color:
-            rgba: 0.06, 0.06, 0.07, 1
-        Rectangle:
+            rgba: 0.85, 0.85, 0.88, 1
+        Ellipse:
             pos: self.pos
             size: self.size
-
-    # -- 1. Camera feed ----------------------------------------------------
-    CameraView:
-        id: camera
-        size_hint_y: None
-        pos_hint: {"top": 1}
-        on_saved: root.photo_saved(args[1])
-
-    # -- 2. Lens selection ------------------------------------------------
-    BoxLayout:
-        size_hint: 1, 0.11
-        pos_hint: {"top": 0.38}
-        padding: dp(8), dp(8)
-        spacing: dp(8)
-
-        LensButton:
-            text: "24mm"
-            state: 'down' if root.active_lens == '24mm' else 'normal'
-            on_release: root.select_lens("24mm")
-
-        LensButton:
-            text: "35mm"
-            state: 'down' if root.active_lens == '35mm' else 'normal'
-            on_release: root.select_lens("35mm")
-
-        LensButton:
-            text: "50mm"
-            state: 'down' if root.active_lens == '50mm' else 'normal'
-            on_release: root.select_lens("50mm")
-
-        LensButton:
-            text: "85mm"
-            state: 'down' if root.active_lens == '85mm' else 'normal'
-            on_release: root.select_lens("85mm")
-
-    # -- 3. Control deck ---------------------------------------------------
-    FloatLayout:
-        size_hint: 1, 0.27
-        pos_hint: {"y": 0}
-        canvas.before:
-            Color:
-                rgba: 0.12, 0.12, 0.14, 1
-            Rectangle:
-                pos: self.pos
-                size: self.size
-
-        # Status line
-        Label:
-            text: root.status
-            font_size: '12sp'
-            color: 0.6, 0.6, 0.65, 1
-            size_hint: 1, None
-            height: dp(22)
-            pos_hint: {"top": 0.98}
-            text_size: self.size
-            halign: "center"
-            valign: "middle"
-
-        # Shot counter
-        Label:
-            text: str(root.shots)
-            font_size: '12sp'
-            color: 1, 1, 1, 1
-            size_hint: None, None
-            size: dp(60), dp(22)
-            pos_hint: {"right": 0.98, "top": 0.98}
-
-        # Shutter release
-        Button:
-            size_hint: None, None
-            size: dp(84), dp(84)
-            pos_hint: {"center_x": 0.5, "center_y": 0.44}
-            background_normal: ''
-            background_color: 0, 0, 0, 0
-            canvas.before:
-                Color:
-                    rgba: 0.85, 0.85, 0.88, 1
-                Ellipse:
-                    pos: self.pos
-                    size: self.size
-            canvas.after:
-                Color:
-                    rgba: 0.96, 0.63, 0.13, 1
-                Ellipse:
-                    pos: self.center_x - self.width * 0.16, self.center_y - self.height * 0.16
-                    size: self.width * 0.32, self.height * 0.32
-            on_release: root.take_photo()
-
-        # Caption under the shutter
-        Label:
-            text: "SHUTTER"
-            font_size: '10sp'
-            color: 0.5, 0.5, 0.55, 1
-            size_hint: None, None
-            size: dp(120), dp(16)
-            pos_hint: {"center_x": 0.5, "y": 0.02}
+    canvas.after:
+        Color:
+            rgba: 0.96, 0.63, 0.13, 1
+        Ellipse:
+            pos: self.center_x - self.width * 0.16, self.center_y - self.height * 0.16
+            size: self.width * 0.32, self.height * 0.32

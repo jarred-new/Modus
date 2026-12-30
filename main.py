@@ -1,7 +1,13 @@
 """
 Mirrorless-style camera app for Android - starter skeleton.
 
-Layout lives in main.kv. This file only holds behaviour:
+Layout is split across three .kv files, all sitting next to this one:
+    main.kv       shared look (lens chip, shutter button)
+    portrait.kv   vertical layout   -> PortraitScreen
+    landscape.kv  horizontal layout -> LandscapeScreen
+
+This file holds the behaviour plus the small root widget that swaps between
+the two layouts when the phone is rotated:
     - mounting the Camera4Kivy preview (or a placeholder off-device)
     - runtime CAMERA permission
     - lens selection
@@ -27,6 +33,11 @@ from kivy.uix.label import Label
 from kivy.utils import platform
 
 IS_ANDROID = platform == "android"
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+# Order matters: the layout files use the classes defined in main.kv.
+KV_FILES = ("main.kv", "portrait.kv", "landscape.kv")
 
 try:
     from camera4kivy import Preview
@@ -147,6 +158,14 @@ class CameraView(FloatLayout):
 
 
 class CameraScreen(FloatLayout):
+    """Behaviour shared by both orientations - no layout of its own.
+
+    The widgets it talks to (the CameraView with id `camera`, the status label,
+    the shutter) are declared in portrait.kv and landscape.kv. Both files keep
+    the same ids and bind to the same methods, so this class does not care
+    which orientation is on screen.
+    """
+
     active_lens = StringProperty("35mm")
     status = StringProperty("STARTING")
     shots = NumericProperty(0)
@@ -196,14 +215,79 @@ class CameraScreen(FloatLayout):
 
 
 # ---------------------------------------------------------------------------
+# Orientation
+# ---------------------------------------------------------------------------
+
+
+class PortraitScreen(CameraScreen):
+    """Upright layout. Body lives in portrait.kv."""
+
+
+class LandscapeScreen(CameraScreen):
+    """Sideways layout. Body lives in landscape.kv."""
+
+
+class RootLayout(FloatLayout):
+    """Shows the portrait or landscape screen that matches the window shape.
+
+    Rotating the phone resizes the window, which fires on_size here. Crossing
+    between tall and wide swaps the screen for the other layout. The selected
+    lens and the shot count carry across the swap; the camera itself is
+    reconnected because each screen builds its own preview.
+    """
+
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        self.screen = None
+        self._camera_started = False
+        self.bind(size=self._sync_layout)
+        # Defer the first build until the window has a real size.
+        Clock.schedule_once(self._sync_layout, 0)
+
+    def _sync_layout(self, *_args):
+        wanted = PortraitScreen if self.height >= self.width else LandscapeScreen
+        if isinstance(self.screen, wanted):
+            return
+        self._show(wanted)
+
+    def _show(self, screen_cls):
+        active_lens, shots = "35mm", 0
+        if self.screen is not None:
+            active_lens, shots = self.screen.active_lens, self.screen.shots
+            if self._camera_started:
+                self.screen.stop_camera()
+            self.remove_widget(self.screen)
+
+        self.screen = screen_cls(active_lens=active_lens, shots=shots)
+        self.add_widget(self.screen)
+
+        if self._camera_started:
+            self.screen.start_camera()
+
+    # The app talks to the root, and the root forwards to whichever screen
+    # happens to be mounted right now.
+
+    def start_camera(self):
+        self._camera_started = True
+        if self.screen is not None:
+            self.screen.start_camera()
+
+    def stop_camera(self):
+        self._camera_started = False
+        if self.screen is not None:
+            self.screen.stop_camera()
+
+
+# ---------------------------------------------------------------------------
 # App
 # ---------------------------------------------------------------------------
 
 
 class MirrorlessApp(App):
     def build(self):
-        Builder.load_file(os.path.join(os.path.dirname(os.path.abspath(__file__)), "main.kv"))
-        return CameraScreen()
+        for name in KV_FILES:
+            Builder.load_file(os.path.join(HERE, name))
+        return RootLayout()
 
     def on_start(self):
         # Connecting after on_start is what Camera4Kivy expects on Android.

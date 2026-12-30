@@ -1,0 +1,101 @@
+#:kivy 2.1.0
+#:import dp kivy.metrics.dp
+
+# ---------------------------------------------------------------------------
+# Vertical layout - phone held upright.
+#
+# The camera feed takes the leftover height (size_hint_y defaults to 1 inside
+# the BoxLayout), while the lens strip and control deck keep fixed heights.
+# Growing phones give the extra space to the preview instead of stretching
+# the controls off the screen edge.
+# ---------------------------------------------------------------------------
+
+<PortraitScreen>:
+    canvas.before:
+        Color:
+            rgba: 0.06, 0.06, 0.07, 1
+        Rectangle:
+            pos: self.pos
+            size: self.size
+
+    BoxLayout:
+        orientation: 'vertical'
+
+        # -- 1. Camera feed ------------------------------------------------
+        CameraView:
+            id: camera
+            on_saved: root.photo_saved(args[1])
+
+        # -- 2. Lens selection ---------------------------------------------
+        BoxLayout:
+            size_hint_y: None
+            height: dp(76)
+            padding: dp(10), dp(8)
+            spacing: dp(8)
+
+            LensButton:
+                text: "24mm"
+                state: 'down' if root.active_lens == '24mm' else 'normal'
+                on_release: root.select_lens("24mm")
+
+            LensButton:
+                text: "35mm"
+                state: 'down' if root.active_lens == '35mm' else 'normal'
+                on_release: root.select_lens("35mm")
+
+            LensButton:
+                text: "50mm"
+                state: 'down' if root.active_lens == '50mm' else 'normal'
+                on_release: root.select_lens("50mm")
+
+            LensButton:
+                text: "85mm"
+                state: 'down' if root.active_lens == '85mm' else 'normal'
+                on_release: root.select_lens("85mm")
+
+        # -- 3. Control deck -----------------------------------------------
+        FloatLayout:
+            size_hint_y: None
+            height: dp(212)
+            canvas.before:
+                Color:
+                    rgba: 0.12, 0.12, 0.14, 1
+                Rectangle:
+                    pos: self.pos
+                    size: self.size
+
+            # Status line
+            Label:
+                text: root.status
+                font_size: '12sp'
+                color: 0.6, 0.6, 0.65, 1
+                size_hint: 1, None
+                height: dp(24)
+                pos_hint: {"top": 0.96}
+                padding_x: dp(56)
+                text_size: self.size
+                halign: "center"
+                valign: "middle"
+
+            # Shot counter
+            Label:
+                text: str(root.shots)
+                font_size: '12sp'
+                color: 1, 1, 1, 1
+                size_hint: None, None
+                size: dp(60), dp(24)
+                pos_hint: {"right": 0.96, "top": 1}
+
+            # Shutter release
+            ShutterButton:
+                pos_hint: {"center_x": 0.5, "center_y": 0.52}
+                on_release: root.take_photo()
+
+            # Caption under the shutter
+            Label:
+                text: "SHUTTER"
+                font_size: '10sp'
+                color: 0.5, 0.5, 0.55, 1
+                size_hint: None, None
+                size: dp(120), dp(16)
+                pos_hint: {"center_x": 0.5, "y": 0.06}

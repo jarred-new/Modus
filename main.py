@@ -150,6 +150,29 @@ else:
     LENSES = ["24mm", "35mm", "50mm", "85mm"] # Dummy when runned from Desktop
 
 
+# The widest chip in the strip is the 1x reference, so 50mm on a 24mm base is
+# a little over 2x. CameraX wants a zoom ratio rather than a focal length, and
+# clamps whatever it is given to the sensor's real range.
+ZOOM_BASE_MM = 24.0
+
+
+def lens_zoom_ratio(lens):
+    """Zoom ratio for a chip label such as '50mm'. Bad labels fall back to 1x."""
+    digits = ""
+    for char in str(lens):
+        if char.isdigit() or char == ".":
+            digits += char
+        elif digits:
+            break
+    try:
+        mm = float(digits)
+    except ValueError:
+        return 1.0
+    if mm <= 0:
+        return 1.0
+    return max(1.0, mm / ZOOM_BASE_MM)
+
+
 # ---------------------------------------------------------------------------
 # Permissions
 # ---------------------------------------------------------------------------
@@ -247,6 +270,28 @@ class CameraView(FloatLayout):
         except Exception:
             return False
 
+    # -- zoom -------------------------------------------------------------
+
+    def zoom_to(self, ratio):
+        """Ask the camera for `ratio` magnification (2.0 is 2x).
+
+        Returns False when there is nothing to zoom, which is the normal case
+        on desktop. camera4kivy's public Preview only offers a relative zoom,
+        so this uses the absolute call on the platform preview underneath it:
+        the library starts the camera at mid range, which would make a
+        relative step land somewhere different on every phone.
+        """
+        target = max(1.0, float(ratio))
+        inner = getattr(self.preview, "preview", None)
+        zoom_abs = getattr(inner, "zoom_abs", None)
+        if zoom_abs is None:
+            return False
+        try:
+            zoom_abs(target)
+        except Exception:
+            return False
+        return True
+
     def _file_ready(self, filepath):
         self.dispatch("on_saved", filepath)
 
@@ -294,10 +339,15 @@ class CameraScreen(FloatLayout):
     # -- controls ---------------------------------------------------------
 
     def select_lens(self, lens):
+        """Lens chip tapped: highlight it and zoom to match its focal length."""
         self.active_lens = lens
-        self.status = "LENS " + lens
-        # Hook point: real switching would call select_camera() on the
-        # preview, or apply a crop / zoom for a simulated focal length.
+        ratio = lens_zoom_ratio(lens)
+        if self.ids.camera.zoom_to(ratio):
+            self.status = "LENS %s  %.1fx" % (lens, ratio)
+        else:
+            self.status = "LENS " + lens
+        # Hook point: a chip backed by a physically different rear camera
+        # would call select_camera() on the preview instead of zooming.
 
     def take_photo(self):
         if not self.camera_ready:

@@ -24,7 +24,7 @@ version = 0.1.0
 # ---------------------------------------------------------------------------
 # camera4kivy gets its CameraX bindings through the provider hook below.
 # Optional later: gestures4kivy (pinch zoom / tap focus), numpy (frame math).
-requirements = python3,kivy,camera4kivy
+requirements = python3,kivy,camera4kivy,pyjnius
 
 # ---------------------------------------------------------------------------
 # Orientation / window
